@@ -1,0 +1,8 @@
+*.o
+blackjack
+test_jogo
+*.so
+*.dll
+*.dylib
+__pycache__/
+.venv/
