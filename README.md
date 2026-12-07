@@ -1,6 +1,6 @@
 # Blackjack Multiplayer com Lista Duplamente Encadeada Circular
 
-**Aluno(a):** [SEU NOME AQUI]
+**Aluno(a):** Joao Paulo Zayat
 **Disciplina:** Estrutura de Dados — Prova Prática 02
 **Estrutura de Dados implementada:** Lista duplamente encadeada circular (em C, com `malloc`/`free`)
 **Aplicação prática:** Simulador de jogo de cartas multiplayer (Blackjack)
