@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blackjack · Mesa de Poker</title>
+<style>
+  :root {
+    --ink: #f4efe1;
+    --muted: #b9c9bd;
+    --gold: #e0b44c;
+    --card: #fbf8f0;
+    --red: #c0392b;
+    --black: #1b1b1b;
+    --win: #3fb27f;
+    --lose: #e5675b;
+    --draw: #c9b458;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--ink);
+    background: radial-gradient(ellipse at 50% 20%, #26302b 0%, #111614 70%);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px 16px; padding: 12px 24px; background: rgba(0,0,0,.35);
+    border-bottom: 1px solid rgba(224,180,76,.35);
+  }
+  h1 { margin: 0; font-size: 1.2rem; letter-spacing: .05em; color: var(--gold); }
+  h1 small { display: block; font-size: .72rem; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge { padding: 4px 12px; border-radius: 999px; font-size: .8rem; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.15); }
+  .badge b { color: var(--gold); }
+  main { max-width: 1040px; margin: 0 auto; padding: 16px 16px 40px; }
+  .hidden { display: none !important; }
+
+  /* ---------- setup ---------- */
+  #setup { max-width: 460px; margin: 40px auto; background: rgba(0,0,0,.35); padding: 28px; border-radius: 14px; border: 1px solid rgba(255,255,255,.12); }
+  #setup h2 { margin-top: 0; color: var(--gold); }
+  label { display: block; margin: 14px 0 6px; font-size: .9rem; color: var(--muted); }
+  select, input[type=text] { width: 100%; padding: 10px 12px; font-size: 1rem; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.95); color: #111; }
+  .rules { font-size: .82rem; color: var(--muted); line-height: 1.5; margin-top: 18px; }
+  button {
+    font: inherit; font-weight: 600; padding: 10px 22px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--gold); background: var(--gold); color: #2b2100; transition: transform .08s, opacity .15s;
+  }
+  button:hover:not(:disabled) { transform: translateY(-1px); }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  button.sec { background: transparent; color: var(--ink); border-color: rgba(255,255,255,.35); }
+  button.go { background: var(--win); border-color: var(--win); color: #04251a; }
+  #btn-iniciar { margin-top: 20px; width: 100%; }
+
+  /* ---------- mesa de poker ---------- */
+  .stage { position: relative; width: 100%; max-width: 1000px; margin: 0 auto; aspect-ratio: 1000 / 690; }
+  .rail {
+    position: absolute; inset: 5% 1% 6% 1%; border-radius: 50%;
+    background: linear-gradient(150deg, #7a5230 0%, #4a2e15 55%, #2c1a0a 100%);
+    box-shadow: 0 24px 60px rgba(0,0,0,.65), inset 0 2px 4px rgba(255,255,255,.25);
+  }
+  .felt {
+    position: absolute; inset: 3.6%; border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 38%, #1d8553 0%, #0f5132 52%, #093621 100%);
+    box-shadow: inset 0 0 50px rgba(0,0,0,.6), 0 0 0 2px rgba(0,0,0,.45);
+  }
+  .felt::after { content: ""; position: absolute; inset: 8%; border: 2px solid rgba(224,180,76,.28); border-radius: 50%; }
+  .felt-text {
+    position: absolute; left: 50%; top: 33%; transform: translateX(-50%); text-align: center; white-space: nowrap;
+    font-size: .72rem; letter-spacing: .28em; color: rgba(224,180,76,.55); text-transform: uppercase; line-height: 1.9;
+  }
+  .felt-text b { font-size: .9rem; letter-spacing: .3em; }
+
+  #centro { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); text-align: center; width: 34%; }
+  #dir {
+    width: 58px; height: 58px; margin: 0 auto 8px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 2rem; color: var(--gold); border: 2px dashed rgba(224,180,76,.55); background: rgba(0,0,0,.18);
+  }
+  #dir span { display: block; animation: giro 10s linear infinite; line-height: 1; }
+  #dir.anti span { animation-direction: reverse; }
+  @keyframes giro { to { transform: rotate(360deg); } }
+  #dirtxt { font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  #msg { font-size: 1rem; line-height: 1.35; min-height: 2.7em; }
+  #msg strong { color: var(--gold); }
+
+  /* assentos */
+  .seat { position: absolute; width: 150px; transform: translate(-50%, -50%); text-align: center; z-index: 2; }
+  .seat.dealer { width: 260px; }
+  .hand { position: relative; display: flex; justify-content: center; min-height: 66px; align-items: center; margin-bottom: 6px; }
+  .seat.dealer .hand { min-height: 80px; }
+  .hand .vazio { color: rgba(255,255,255,.45); font-size: .78rem; }
+  .pts {
+    position: absolute; right: -6px; top: -12px; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 15px;
+    display: grid; place-items: center; font-weight: 800; font-size: .95rem; color: #2b2100;
+    background: var(--gold); box-shadow: 0 2px 6px rgba(0,0,0,.5);
+  }
+  .pts.estourou { background: var(--lose); color: #fff; }
+  .seat.dealer .pts { right: 4px; }
+
+  .plate {
+    display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 12px; border-radius: 999px;
+    background: linear-gradient(#2b2f2d, #161918); border: 2px solid #4b524e; box-shadow: 0 3px 8px rgba(0,0,0,.5);
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .plate .nome { font-weight: 700; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 90px; }
+  .plate .saldo { font-size: .78rem; color: var(--gold); white-space: nowrap; }
+  .seat.vez .plate { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(224,180,76,.25), 0 0 22px rgba(224,180,76,.55); }
+  .seat.vez .hand .card:last-of-type { outline: 2px solid var(--gold); }
+  .seat.eliminado { opacity: .55; }
+  .seat.dealer .plate { border-color: var(--gold); }
+  .status { margin-top: 6px; min-height: 22px; }
+  .tag { display: inline-block; padding: 2px 9px; border-radius: 6px; font-size: .74rem; font-weight: 700; background: rgba(0,0,0,.55); margin: 1px; }
+  .tag.win { background: rgba(63,178,127,.85); color: #04251a; }
+  .tag.lose { background: rgba(229,103,91,.88); color: #2b0805; }
+  .tag.draw { background: rgba(201,180,88,.9); color: #2b2100; }
+  .tag.info { color: var(--muted); }
+
+  .chip {
+    position: absolute; width: 32px; height: 32px; border-radius: 50%; transform: translate(-50%, -50%); z-index: 1;
+    display: grid; place-items: center; font-size: .72rem; font-weight: 800; color: #fff;
+    background: radial-gradient(circle, #c0392b 55%, #8e2418 100%); border: 3px dashed #fff;
+    box-shadow: 0 3px 6px rgba(0,0,0,.55); animation: pop .3s ease-out;
+  }
+
+  /* cartas */
+  .card {
+    width: 46px; height: 66px; border-radius: 6px; background: var(--card); color: var(--black);
+    position: relative; flex: none; box-shadow: 0 2px 6px rgba(0,0,0,.5); font-weight: 700;
+  }
+  .card.novo { animation: pop .3s ease-out; }
+  .card.red { color: var(--red); }
+  .card .t { position: absolute; top: 3px; left: 5px; font-size: .78rem; line-height: 1; }
+  .card .m { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.5rem; padding-top: 8px; }
+  .seat.dealer .card { width: 56px; height: 80px; }
+  .seat.dealer .card .t { font-size: .92rem; top: 4px; left: 6px; }
+  .seat.dealer .card .m { font-size: 1.8rem; }
+  .card.back { background: repeating-linear-gradient(45deg, #7a1f2b 0 5px, #5d1520 5px 10px); border: 3px solid var(--card); }
+  @keyframes pop { from { transform: translateY(-14px) scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+  .chip { animation-name: pop2; }
+  @keyframes pop2 { from { opacity: 0; } to { opacity: 1; } }
+
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
+  #erro { color: #ffb4ac; text-align: center; min-height: 1.3em; margin-top: 8px; font-size: .9rem; }
+
+  #anel { margin-top: 22px; text-align: center; font-size: .85rem; color: var(--muted); }
+  #anel .nos { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+  #anel .no { padding: 3px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,.25); color: var(--ink); background: rgba(0,0,0,.25); }
+  #anel .no.vez { border-color: var(--gold); color: var(--gold); }
+  #anel .seta { color: var(--gold); }
+
+  /* telas estreitas: sem mesa oval, tudo empilhado */
+  @media (max-width: 900px) {
+    .stage { aspect-ratio: auto; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 10px 22px;
+      border-radius: 28px; background: radial-gradient(ellipse at 50% 30%, #1d8553 0%, #0f5132 60%, #093621 100%);
+      border: 6px solid #4a2e15; }
+    .rail, .felt-text, .chip { display: none; }
+    #centro { position: static; transform: none; width: auto; order: 2; }
+    #dir { display: none; }
+    .seat, .seat.dealer { position: static !important; transform: none !important; width: auto; }
+    .seat.dealer { order: 1; }
+    #assentos { order: 3; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 18px 10px; width: 100%; }
+  }
+  @media (max-width: 520px) { header { padding: 12px 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>BLACKJACK · MESA DE POKER<small>Lista duplamente encadeada circular em C · interface em Python (ctypes + Flask)</small></h1>
+  <div class="badges" id="badges"></div>
+</header>
+
+<main>
+  <section id="setup">
+    <h2>Nova partida</h2>
+    <label for="qtd">Quantidade de jogadores</label>
+    <select id="qtd">
+      {% for i in range(1, max_jogadores + 1) %}
+      <option value="{{ i }}" {% if i == 2 %}selected{% endif %}>{{ i }}</option>
+      {% endfor %}
+    </select>
+    <div id="nomes"></div>
+    <button id="btn-iniciar">Sentar à mesa</button>
+    <p class="rules">
+      Cada jogador começa com 100 fichas e aposta 10 por rodada contra o dealer.
+      O dealer compra até 17. Blackjack natural paga 3:2. Quem fica com menos de
+      10 fichas sai da mesa. O sentido dos turnos inverte a cada rodada.
+    </p>
+  </section>
+
+  <section id="mesa" class="hidden">
+    <div class="stage" id="stage">
+      <div class="rail"><div class="felt"></div></div>
+      <div class="felt-text"><b>Blackjack paga 3 para 2</b><br>Dealer compra até 17 · Aposta fixa</div>
+
+      <div id="dealer" class="seat dealer" style="left:50%;top:15%"></div>
+
+      <div id="centro">
+        <div id="dir"><span>↻</span></div>
+        <div id="dirtxt"></div>
+        <div id="msg"></div>
+      </div>
+
+      <div id="assentos"></div>
+    </div>
+
+    <div class="controls">
+      <button id="btn-comprar" class="go">Comprar carta</button>
+      <button id="btn-parar">Parar</button>
+      <button id="btn-rodada" class="sec">Nova rodada</button>
+      <button id="btn-novo" class="sec">Novo jogo</button>
+    </div>
+    <div id="erro"></div>
+    <div id="anel"></div>
+  </section>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const NAIPES = ["♥", "♦", "♣", "♠"];
+const RESULTADOS = {
+  ganhou: ["Ganhou", "win"], perdeu: ["Perdeu", "lose"], empate: ["Empate", "draw"],
+  estourou: ["Estourou", "lose"], blackjack: ["Blackjack! 3:2", "win"],
+  "blackjack-empate": ["Blackjack empatou", "draw"],
+};
+// abertura (em graus) do arco onde os jogadores sentam, conforme a quantidade
+const ABERTURA = [0, 0, 60, 110, 140, 155, 165];
+let estado = null, antes = {}, ultimaRodada = -1;
+
+function esc(t) {
+  return String(t).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+async function api(caminho, metodo = "POST", corpo) {
+  $("#erro").textContent = "";
+  const r = await fetch(caminho, {
+    method: metodo,
+    headers: {"Content-Type": "application/json"},
+    body: corpo ? JSON.stringify(corpo) : undefined,
+  });
+  const dados = await r.json();
+  if (!r.ok) { $("#erro").textContent = dados.erro || "Erro inesperado."; return null; }
+  estado = dados;
+  render();
+  return dados;
+}
+
+/* Posição de cada assento: ângulo em graus, 90 = embaixo, crescendo no sentido
+   horário da tela (direita -> baixo -> esquerda). Assim a ordem da lista
+   (->prox) coincide com o sentido horário na mesa. */
+function angulos(n) {
+  if (n === 1) return [90];
+  const a = ABERTURA[n];
+  return Array.from({length: n}, (_, i) => 90 - a / 2 + (a * i) / (n - 1));
+}
+const ponto = (graus, rx, ry) => {
+  const r = (graus * Math.PI) / 180;
+  return [50 + rx * Math.cos(r), 50 + ry * Math.sin(r)];
+};
+
+function cartaHtml(c, novo, estilo) {
+  if (c.oculta) return `<div class="card back${novo}" ${estilo} title="Carta oculta"></div>`;
+  const s = NAIPES[c.n], vermelha = c.n < 2 ? " red" : "";
+  return `<div class="card${vermelha}${novo}" ${estilo}><span class="t">${c.v}<br>${s}</span><span class="m">${s}</span></div>`;
+}
+
+/* Mão em leque: as cartas se sobrepõem para caber na largura do assento. */
+function maoHtml(chave, cartas, largura, larguraCarta) {
+  const n = cartas.length, prev = antes[chave] || 0;
+  const passo = n > 1 ? Math.min(larguraCarta * 0.6, (largura - larguraCarta) / (n - 1)) : 0;
+  proximo[chave] = n;
+  return cartas.map((c, i) =>
+    cartaHtml(c, i >= prev ? " novo" : "", i ? `style="margin-left:-${(larguraCarta - passo).toFixed(1)}px"` : "")
+  ).join("");
+}
+let proximo = {};
+
+function render() {
+  const e = estado;
+  if (!e || e.fase === "setup") {
+    $("#setup").classList.remove("hidden");
+    $("#mesa").classList.add("hidden");
+    $("#badges").innerHTML = "";
+    antes = {}; ultimaRodada = -1;
+    return;
+  }
+  $("#setup").classList.add("hidden");
+  $("#mesa").classList.remove("hidden");
+
+  if (e.rodada !== ultimaRodada) { antes = {}; ultimaRodada = e.rodada; }
+  proximo = {};
+
+  const sentido = e.rodada > 0 ? e.sentido : e.proximo_sentido;
+  const horario = sentido === "horario";
+  $("#badges").innerHTML =
+    `<span class="badge">Rodada <b>${e.rodada}</b></span>` +
+    `<span class="badge">Aposta: <b>${e.aposta}</b></span>`;
+
+  // centro da mesa: sentido e mensagem
+  $("#dir span").textContent = horario ? "↻" : "↺";
+  $("#dir").classList.toggle("anti", !horario);
+  $("#dirtxt").textContent = horario ? "sentido horário" : "sentido anti-horário";
+  let msg = "";
+  if (e.fase === "espera") msg = "Tudo pronto. Clique em <strong>Nova rodada</strong>.";
+  else if (e.fase === "jogando") msg = `Vez de <strong>${esc(e.jogadores[e.vez].nome)}</strong>`;
+  else if (!e.pode_continuar) msg = "<strong>Fim de jogo.</strong> A casa venceu!";
+  else msg = "Rodada encerrada. Veja os resultados.";
+  $("#msg").innerHTML = msg;
+
+  // dealer
+  const d = e.dealer;
+  $("#dealer").innerHTML =
+    `<div class="hand">${d.mao.length ? maoHtml("d", d.mao, 260, 56) : '<span class="vazio">Aguardando a rodada…</span>'}` +
+    (d.mao.length ? `<span class="pts">${d.pontos < 0 ? "?" : d.pontos}</span>` : "") + `</div>` +
+    `<div class="plate"><span class="nome">♠ DEALER</span></div>`;
+
+  // jogadores sentados em volta da mesa
+  const n = e.jogadores.length, angs = angulos(n);
+  // com 5 ou 6 jogadores a mesa fica mais alta para os assentos não se sobreporem
+  $("#stage").style.aspectRatio = n >= 5 ? "1000 / 745" : "1000 / 690";
+  let assentos = "", fichas = "";
+  e.jogadores.forEach((j, i) => {
+    const [x, y] = ponto(angs[i], 41, 39.5);
+    const [cx, cy] = ponto(angs[i], 22, 19);
+    let tag = "";
+    if (j.resultado) {
+      const [txt, cls] = RESULTADOS[j.resultado];
+      tag = `<span class="tag ${cls}">${txt} (${j.delta > 0 ? "+" : ""}${j.delta})</span>`;
+    } else if (e.fase === "jogando") {
+      if (j.estado === "blackjack") tag = '<span class="tag win">Blackjack natural!</span>';
+      else if (j.estado === "parou") tag = '<span class="tag info">Parou</span>';
+      else if (j.estado === "estourou") tag = '<span class="tag lose">Estourou</span>';
+      else if (i === e.vez) tag = '<span class="tag">Sua vez</span>';
+      else tag = '<span class="tag info">Aguardando</span>';
+    }
+    if (j.eliminado) tag += '<span class="tag lose">Sem fichas: sai na próxima</span>';
+    const cls = "seat" + (i === e.vez ? " vez" : "") + (j.eliminado ? " eliminado" : "");
+    const pts = j.mao.length ? `<span class="pts${j.estado === "estourou" ? " estourou" : ""}">${j.pontos}</span>` : "";
+    assentos += `<div class="${cls}" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%">
+      <div class="hand">${j.mao.length ? maoHtml("p" + i, j.mao, 150, 46) : '<span class="vazio">sem cartas</span>'}${pts}</div>
+      <div class="plate"><span class="nome">${esc(j.nome)}</span><span class="saldo">● ${j.saldo}</span></div>
+      <div class="status">${tag}</div></div>`;
+    if (e.fase === "jogando")
+      fichas += `<div class="chip" style="left:${cx.toFixed(2)}%;top:${cy.toFixed(2)}%">${e.aposta}</div>`;
+  });
+  $("#assentos").innerHTML = assentos;
+  document.querySelectorAll(".chip").forEach((c) => c.remove());
+  $("#stage").insertAdjacentHTML("beforeend", fichas);
+  antes = proximo;
+
+  // botões
+  const jogando = e.fase === "jogando";
+  $("#btn-comprar").disabled = !jogando;
+  $("#btn-parar").disabled = !jogando;
+  $("#btn-rodada").disabled = jogando || (e.fase === "fim" && !e.pode_continuar);
+
+  // diagrama da lista circular
+  const seta = horario ? "→" : "←";
+  const nos = e.jogadores.map((j, i) => `<span class="no${i === e.vez ? " vez" : ""}">${esc(j.nome)}</span>`);
+  const ordem = horario ? nos : nos.slice().reverse();
+  $("#anel").innerHTML = `Mesa (lista circular, turnos ${horario ? "seguindo ->prox" : "seguindo ->ant"}):<br>
+    <span class="nos">${ordem.join(`<span class="seta">${seta}</span>`)}<span class="seta">${seta} ⟲</span></span>`;
+}
+
+// setup
+function campos() {
+  const n = +$("#qtd").value;
+  const atuais = [...document.querySelectorAll("#nomes input")].map((i) => i.value);
+  let h = "";
+  for (let i = 0; i < n; i++)
+    h += `<label>Nome do jogador ${i + 1}</label><input type="text" maxlength="20" value="${esc(atuais[i] || "")}" placeholder="Jogador${i + 1}">`;
+  $("#nomes").innerHTML = h;
+}
+$("#qtd").addEventListener("change", campos);
+$("#btn-iniciar").addEventListener("click", () =>
+  api("/api/novo", "POST", {nomes: [...document.querySelectorAll("#nomes input")].map((i) => i.value)}));
+$("#btn-comprar").addEventListener("click", () => api("/api/comprar"));
+$("#btn-parar").addEventListener("click", () => api("/api/parar"));
+$("#btn-rodada").addEventListener("click", () => api("/api/rodada"));
+$("#btn-novo").addEventListener("click", () => { estado = {fase: "setup"}; render(); });
+
+campos();
+api("/api/estado", "GET");
+</script>
+</body>
+</html>
