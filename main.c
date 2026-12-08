@@ -1,17 +1,3 @@
-/**
- * @file main.c
- * @brief Blackjack multiplayer (hot-seat) usando lista duplamente encadeada circular.
- *
- * Onde a lista e usada:
- *  - mesa de jogadores: lista circular; o sentido da rodada (horario /
- *    anti-horario) inverte a cada rodada, percorrendo ->prox ou ->ant;
- *  - mao de cada jogador e do dealer: lista com insercao no fim (comprar carta);
- *  - baralho: lista de onde se remove sempre a carta do inicio;
- *  - jogadores sem saldo saem da mesa por remocao em posicao qualquer.
- *
- * Regras: cada jogador joga contra o dealer, aposta fixa por rodada, dealer
- * compra ate 17, blackjack natural paga 3:2.
- */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,16 +11,14 @@
 
 enum { ATIVO, PAROU, ESTOUROU, BLACKJACK };
 
-/** Carta: valor 1 (A) a 13 (K); naipe 0 a 3. */
 typedef struct {
     int valor;
     int naipe;
 } Carta;
 
-/** Jogador (ou dealer). */
 typedef struct {
     char nome[32];
-    Lista *mao;     /**< Lista de Carta*. */
+    Lista *mao;
     int saldo;
     int estado;
 } Jogador;
@@ -43,7 +27,6 @@ static const char *NAIPES[] = {"Copas", "Ouros", "Paus", "Espadas"};
 static const char *VALORES[] = {"", "A", "2", "3", "4", "5", "6", "7",
                                 "8", "9", "10", "J", "Q", "K"};
 
-/** Le uma linha do stdin sem o '\n'. @return 0 em EOF. */
 static int ler_linha(char *buf, int n)
 {
     if (fgets(buf, n, stdin) == NULL)
@@ -52,20 +35,17 @@ static int ler_linha(char *buf, int n)
     return 1;
 }
 
-/** Escreve em buf o nome da carta, ex.: "K de Espadas". */
 static void carta_str(const Carta *c, char *buf, size_t n)
 {
     snprintf(buf, n, "%s de %s", VALORES[c->valor], NAIPES[c->naipe]);
 }
 
-/** Libera todas as cartas de uma mao e esvazia a lista. */
 static void esvaziar_mao(Lista *mao)
 {
     while (!lista_vazia(mao))
         free(lista_remover_inicio(mao));
 }
 
-/** Calcula os pontos de uma mao (As vale 11 ou 1, o que for melhor). */
 static int pontuacao(const Lista *mao)
 {
     int total = 0, ases = 0, i;
@@ -89,7 +69,6 @@ static int pontuacao(const Lista *mao)
     return total;
 }
 
-/** Mostra a mao; se esconder_segunda, a 2a carta aparece oculta (dealer). */
 static void mostrar_mao(const char *dono, const Lista *mao, int esconder_segunda)
 {
     int i;
@@ -111,7 +90,6 @@ static void mostrar_mao(const char *dono, const Lista *mao, int esconder_segunda
     printf("\n");
 }
 
-/** Enche o baralho com 52 cartas embaralhadas (Fisher-Yates). */
 static void encher_baralho(Lista *baralho)
 {
     Carta tmp[CARTAS_BARALHO];
@@ -139,7 +117,6 @@ static void encher_baralho(Lista *baralho)
     }
 }
 
-/** Tira a carta do topo do baralho e a coloca na mao (reabastece se acabar). */
 static void comprar(Lista *baralho, Lista *mao)
 {
     if (lista_vazia(baralho))
@@ -147,7 +124,6 @@ static void comprar(Lista *baralho, Lista *mao)
     lista_inserir_fim(mao, lista_remover_inicio(baralho));
 }
 
-/** Turno interativo de um jogador. */
 static void turno(Jogador *j, Lista *baralho, const Jogador *dealer)
 {
     char op[16], buf[40];
@@ -178,7 +154,6 @@ static void turno(Jogador *j, Lista *baralho, const Jogador *dealer)
     }
 }
 
-/** Joga uma rodada completa. @param horario 1 = sentido horario, 0 = anti. */
 static void rodada(Lista *mesa, Lista *baralho, Jogador *dealer, int horario)
 {
     int n = lista_tamanho(mesa), i, pts_dealer;
@@ -189,7 +164,6 @@ static void rodada(Lista *mesa, Lista *baralho, Jogador *dealer, int horario)
         encher_baralho(baralho);
     }
 
-    /* distribuicao: 2 cartas para cada um */
     esvaziar_mao(dealer->mao);
     dealer->estado = ATIVO;
     atual = lista_inicio(mesa);
@@ -208,8 +182,6 @@ static void rodada(Lista *mesa, Lista *baralho, Jogador *dealer, int horario)
     printf("\n=========== NOVA RODADA (sentido %s) ===========\n",
            horario ? "horario" : "anti-horario");
 
-    /* turnos: horario parte do 1o no e anda por ->prox; anti-horario parte do
-       ultimo (inicio->ant) e anda por ->ant */
     atual = horario ? lista_inicio(mesa) : lista_inicio(mesa)->ant;
     for (i = 0; i < n; i++) {
         Jogador *j = atual->dado;
@@ -223,7 +195,6 @@ static void rodada(Lista *mesa, Lista *baralho, Jogador *dealer, int horario)
         atual = horario ? atual->prox : atual->ant;
     }
 
-    /* dealer compra ate 17 */
     printf("\n--- Dealer ---\n");
     mostrar_mao("Dealer", dealer->mao, 0);
     while (pontuacao(dealer->mao) < 17) {
@@ -233,7 +204,6 @@ static void rodada(Lista *mesa, Lista *baralho, Jogador *dealer, int horario)
     }
     pts_dealer = pontuacao(dealer->mao);
 
-    /* resultados */
     printf("\n--- Resultados ---\n");
     atual = lista_inicio(mesa);
     for (i = 0; i < n; i++, atual = atual->prox) {
@@ -267,7 +237,6 @@ static void rodada(Lista *mesa, Lista *baralho, Jogador *dealer, int horario)
                j->nome, pts, msg, delta, j->saldo);
     }
 
-    /* quem nao tem saldo para a proxima aposta sai da mesa */
     for (i = 0; i < lista_tamanho(mesa); ) {
         Jogador *j = lista_obter(mesa, i);
         if (j->saldo < APOSTA) {
@@ -282,7 +251,6 @@ static void rodada(Lista *mesa, Lista *baralho, Jogador *dealer, int horario)
     }
 }
 
-/** Libera um Jogador alocado (usado por lista_destruir). */
 static void liberar_jogador(void *p)
 {
     Jogador *j = p;
@@ -332,7 +300,7 @@ int main(void)
 
     while (!lista_vazia(mesa)) {
         rodada(mesa, baralho, &dealer, horario);
-        horario = !horario;                 /* inverte o sentido da mesa */
+        horario = !horario;
         if (lista_vazia(mesa))
             break;
         printf("\nJogar outra rodada? [S/n] ");
@@ -348,7 +316,6 @@ int main(void)
         printf("  %s: %d fichas\n", j->nome, j->saldo);
     }
 
-    /* libera toda a memoria */
     lista_destruir(mesa, liberar_jogador);
     esvaziar_mao(dealer.mao);
     lista_destruir(dealer.mao, NULL);

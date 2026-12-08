@@ -1,14 +1,6 @@
-/**
- * @file lista.c
- * @brief Implementacao da lista duplamente encadeada circular (ver lista.h).
- */
 #include <stdlib.h>
 #include "lista.h"
 
-/**
- * @brief Localiza o no de uma posicao, andando pelo lado mais curto da lista.
- * @return O no, ou NULL se a posicao for invalida.
- */
 static No *no_em(const Lista *l, int pos)
 {
     No *n;
@@ -22,7 +14,7 @@ static No *no_em(const Lista *l, int pos)
         for (i = 0; i < pos; i++)
             n = n->prox;
     } else {
-        n = l->inicio->ant;               /* ultimo no */
+        n = l->inicio->ant;
         for (i = l->tamanho - 1; i > pos; i--)
             n = n->ant;
     }
@@ -62,11 +54,10 @@ int lista_inserir_pos(Lista *l, int pos, void *dado)
     novo->dado = dado;
 
     if (l->tamanho == 0) {
-        novo->prox = novo;                /* unico no aponta para si mesmo */
+        novo->prox = novo;
         novo->ant = novo;
         l->inicio = novo;
     } else {
-        /* inserir "antes" de suc; pos == tamanho equivale a inserir no fim */
         suc = (pos == l->tamanho) ? l->inicio : no_em(l, pos);
         pre = suc->ant;
         novo->prox = suc;
